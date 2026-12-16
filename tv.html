@@ -117,6 +117,19 @@
   .satir .puan{font-weight:900;min-width:4.5em;text-align:right}
   @keyframes kay{from{transform:translateX(-40px);opacity:0}}
 
+  .siraUst{display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:2vw}
+  .dogruKutu{justify-self:center;display:flex;align-items:center;gap:1.2vw;background:#fff;color:#222;border-radius:10px;padding:1.2vh 2vw 1.2vh 1.2vh;box-shadow:0 6px 0 rgba(0,0,0,.18);max-width:70vw;animation:belir .4s both}
+  .dogruKutu .renk{border-radius:8px;padding:1vh;display:flex;flex:none}
+  .dogruKutu .sekil{width:clamp(36px,3.4vw,66px);height:clamp(36px,3.4vw,66px)}
+  .dogruKutu .k{font-weight:800;font-size:clamp(12px,1vw,18px);color:#666;letter-spacing:.06em}
+  .dogruKutu .a{font-weight:900;font-size:clamp(24px,2.8vw,54px);line-height:1.05}
+  .dogruKutu .s{font-weight:700;font-size:clamp(15px,1.4vw,26px);color:#555}
+  .otoAlt{display:flex;align-items:center;gap:1.4vw;margin-top:1vh}
+  .otoYazi{font-weight:800;font-size:clamp(14px,1.2vw,22px);white-space:nowrap;opacity:.9}
+  .otoCubuk{flex:1;height:10px;border-radius:5px;background:rgba(0,0,0,.25);overflow:hidden}
+  .otoCubuk i{display:block;height:100%;width:0;background:#fff;border-radius:5px}
+  .otoCubuk i.akiyor{width:100%;transition:width var(--oto,3s) linear}
+
   /* ---------------- FİNAL ---------------- */
   .podyum{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:1.5vw;padding-bottom:4vh}
   .bas{display:flex;flex-direction:column;align-items:center;width:clamp(180px,20vw,380px)}
@@ -196,21 +209,21 @@
     </div>
     <div class="secenekler" id="secenekler"></div>
     <div class="soruAlt">
-      <div class="ipucu"><kbd>Boşluk</kbd> ilerle · <kbd>R</kbd> şarkıyı baştan çal · <kbd>P</kbd> duraklat · <kbd>+</kbd><kbd>−</kbd> süre · <kbd>Esc</kbd> lobiye dön</div>
-      <div class="tuslar">
-        <button class="btn koyu" id="tekrar">↺ Tekrar çal</button>
-        <button class="btn" id="ileri">Süreyi bitir</button>
-      </div>
+      <div class="ipucu">Herkes cevaplayınca ya da süre dolunca sıralama gelir, 3 sn sonra sıradaki şarkı başlar.</div>
     </div>
   </section>
 
   <!-- ===================== SIRALAMA ===================== -->
   <section class="ekran" id="siralama">
-    <div class="siraBaslik">Sıralama</div>
+    <div class="siraUst">
+      <div class="rozet" id="siraNo">1 / 83</div>
+      <div class="dogruKutu" id="dogruKutu"></div>
+      <div class="rozet" id="siraPin">PIN</div>
+    </div>
     <div class="liste" id="liste"></div>
-    <div class="soruAlt">
-      <div class="ipucu"><kbd>Boşluk</kbd> sonraki şarkı</div>
-      <button class="btn" id="sonraki">Sonraki şarkı →</button>
+    <div class="otoAlt">
+      <div class="otoYazi" id="otoYazi">Sıradaki şarkı geliyor…</div>
+      <div class="otoCubuk"><i id="otoBar"></i></div>
     </div>
   </section>
 
@@ -549,20 +562,42 @@ function soruBitir() {
     else { o.son = 0; o.dogru = false; }
     o.puan += o.son;
   }
-  st.faz = 'cevap';
-  kaydet(); soruCiz(); yayinla();
+  st.faz = 'siralama';
+  kaydet(); siralamaCiz(); goster('siralama'); yayinla();
+  onYukle();                              // şarkı sıralamada da çalmaya devam eder
+  otoPlanla();
+}
+
+/* Moderatör gerekmez: sıralama 3 sn görünür, sonra sıradaki şarkı kendiliğinden başlar.
+   Acil durum: P = duraklat/devam, Boşluk = hemen ilerle, Esc = lobiye dön. */
+const OTO_MS = 3000;
+let otoZaman = null, duraklatildi = false;
+function otoPlanla() {
+  clearTimeout(otoZaman);
+  const bar = $('otoBar');
+  bar.classList.remove('akiyor'); bar.style.setProperty('--oto', OTO_MS + 'ms'); void bar.offsetWidth;
+  if (duraklatildi) { $('otoYazi').textContent = '⏸ Duraklatıldı · devam için P'; return; }
+  $('otoYazi').textContent = st.no + 1 >= st.sira.length ? 'Kazananlar geliyor…' : 'Sıradaki şarkı geliyor…';
+  bar.classList.add('akiyor');
+  otoZaman = setTimeout(() => { if (st.faz === 'siralama' && !duraklatildi && !pasif) sonrakine(); }, OTO_MS);
+}
+function sonrakine() {
+  clearTimeout(otoZaman);
+  if (st.no + 1 >= st.sira.length) return finale();
+  soruBaslat();
+}
+function duraklat() {
+  duraklatildi = !duraklatildi;
+  const o = ytHazir() ? OY[aktif] : null;
+  if (o) duraklatildi ? o.pauseVideo() : o.playVideo();
+  if (st.faz === 'siralama') otoPlanla();
 }
 
 function ilerle() {
   if (pasif) return;
   if (st.faz === 'lobi') return oyunuBaslat();
   if (st.faz === 'soru') { if (!st.soru.hazir) return sureyiBaslat(); return soruBitir(); }
-  if (st.faz === 'cevap') {
-    if (st.no + 1 >= st.sira.length) return finale();
-    st.faz = 'siralama'; kaydet(); siralamaCiz(); goster('siralama'); yayinla();
-    onYukle(); return;                    // şarkı sıralamada da çalmaya devam eder
-  }
-  if (st.faz === 'siralama') return soruBaslat();
+  if (st.faz === 'siralama') return sonrakine();
 }
 
 function finale() {
@@ -630,23 +665,29 @@ function soruCiz() {
       </div>`).join('');
     requestAnimationFrame(() => requestAnimationFrame(() =>
       $('dagilim').querySelectorAll('.cubuk').forEach((c) => (c.style.height = c.dataset.h + '%'))));
-    $('ileri').textContent = st.no + 1 >= st.sira.length ? 'Sonuçlar →' : 'Sıralama →';
     $('sayac').textContent = '✓';
     $('sayac').classList.remove('az');
   } else {
-    $('ileri').textContent = 'Süreyi bitir';
     sayacCalistir();
   }
 }
 
 function siralamaCiz() {
+  const s = st.soru;
+  if (s) {
+    const d = SARKI[s.si];
+    $('dogruKutu').innerHTML = `<span class="renk" style="background:${RENKLER[s.dogru]}">${sekil(s.dogru)}</span>
+      <span><div class="k">DOĞRU CEVAP</div><div class="a">${kacis(d.ad)}</div><div class="s">${kacis(d.sanatci)}</div></span>`;
+    const say = Object.values(st.cevaplar), bilen = say.filter((c) => c.secim === s.dogru).length;
+    $('siraNo').textContent = `${st.no + 1} / ${st.sira.length}`;
+    $('siraPin').textContent = `✓ ${bilen} / ${Object.keys(st.oyuncular).length} bildi`;
+  }
   const top = siraliOyuncular().slice(0, 5);
   $('liste').innerHTML = top.length ? top.map(([, o], i) => `
     <div class="satir ${i === 0 ? 'ilk' : ''}" style="animation-delay:${i * 0.08}s">
       <span class="no">${i + 1}</span><span class="ad">${kacis(o.ad)}</span>
       <span class="art">${o.son ? '+' + o.son : ''}</span><span class="puan">${o.puan}</span>
     </div>`).join('') : '<div class="bos">Henüz oyuncu yok</div>';
-  $('sonraki').textContent = 'Sonraki şarkı →';
 }
 
 function finalCiz() {
@@ -659,9 +700,6 @@ function finalCiz() {
 
 /* --------------------------------------------------------------- olaylar */
 $('basla').onclick = oyunuBaslat;
-$('ileri').onclick = ilerle;
-$('sonraki').onclick = ilerle;
-$('tekrar').onclick = () => st.soru && cal(st.soru.si);
 $('lobiyeDon').onclick = lobiyeDon;
 $('sesTest').onclick = sesTesti;
 $('yeniOyun').onclick = () => {
@@ -683,7 +721,7 @@ document.addEventListener('keydown', (e) => {
   if (e.target.matches('input,select')) return;
   if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') { e.preventDefault(); ilerle(); }
   else if (e.code === 'KeyR' && st.soru && st.faz !== 'lobi') cal(st.soru.si);
-  else if (e.code === 'KeyP' && ytHazir()) { const o = OY[aktif]; o.getPlayerState() === 1 ? o.pauseVideo() : o.playVideo(); }
+  else if (e.code === 'KeyP') duraklat();
   else if (e.key === '+' || e.code === 'NumpadAdd' || e.code === 'Equal') sureAyarla(st.sure + 5);
   else if (e.key === '-' || e.code === 'NumpadSubtract' || e.code === 'Minus') sureAyarla(st.sure - 5);
   else if (e.code === 'Escape') lobiyeDon();
@@ -694,8 +732,9 @@ document.addEventListener('keydown', (e) => {
 // Sayfa yenilendiyse kaldığı yerden devam
 // (soru ortasında yenilendiyse o soru o ana kadarki cevaplarla kapanır)
 if (st.faz === 'soru' && st.soru) soruBitir();
-({ lobi: () => { goster('lobi'); lobiCiz(); }, cevap: () => { goster('soru'); soruCiz(); },
-   siralama: () => { siralamaCiz(); goster('siralama'); }, final: () => { finalCiz(); goster('final'); } }[st.faz] || (() => { goster('lobi'); lobiCiz(); }))();
+if (st.faz === 'cevap') st.faz = 'siralama';     // eski sürümden kalan kayıt
+({ lobi: () => { goster('lobi'); lobiCiz(); },
+   siralama: () => { siralamaCiz(); goster('siralama'); otoPlanla(); }, final: () => { finalCiz(); goster('final'); } }[st.faz] || (() => { goster('lobi'); lobiCiz(); }))();
 qrCiz();
 baglantiKur();
 if (st.faz === 'lobi' && st.sira.length !== SARKI.length) siraHazirla();

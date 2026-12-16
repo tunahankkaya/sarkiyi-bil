@@ -19,7 +19,10 @@ Hesap, uygulama ya da sunucu kurmak gerekmez.
   Premium yoksa YouTube şarkılardan önce reklam gösterir; reklam sessiz geçer ama şarkı 30 sn'ye kadar gecikebilir.
 - TV bilgisayarında `tv.html` aç, **F** ile tam ekran yap, **Ses testi**'ne bas.
 - Oyuncular QR'ı okutur ve takım adını yazar. Adlar ekranda belirir. Bir ada tıklarsan o oyuncu çıkarılır.
-- **Başla** · **Boşluk** ilerle · **R** şarkıyı tekrar çal · **P** duraklat · **Esc** lobiye dön.
+- **Başla**'ya bas, gerisi otomatik: herkes cevaplayınca ya da süre dolunca sıralama çıkar,
+  3 sn sonra sıradaki şarkı başlar, en sonda kazananlar. Moderatörün bir şey yapması gerekmez.
+- Acil durum tuşları: **P** duraklat/devam · **Boşluk** hemen ilerle · **R** şarkıyı baştan çal ·
+  **+ / −** sonraki şarkının süresi · **Esc** lobiye dön.
 - Puan: doğru cevap 500–1000 arası, ne kadar hızlı o kadar çok puan.
 - Sayfa yenilense de oyun kaldığı yerden devam eder.
 

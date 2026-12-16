@@ -15,6 +15,8 @@ Hesap, uygulama ya da sunucu kurmak gerekmez.
 4. 1–2 dakika sonra `https://KULLANICI.github.io/sarkiyi-bil/tv.html` açılır.
 
 ## Oyun gecesi
+- **Reklam olmasın:** TV bilgisayarındaki tarayıcıda YouTube Premium hesabıyla youtube.com'a giriş yap.
+  Premium yoksa YouTube şarkılardan önce reklam gösterir; reklam sessiz geçer ama şarkı 30 sn'ye kadar gecikebilir.
 - TV bilgisayarında `tv.html` aç, **F** ile tam ekran yap, **Ses testi**'ne bas.
 - Oyuncular QR'ı okutur ve takım adını yazar. Adlar ekranda belirir. Bir ada tıklarsan o oyuncu çıkarılır.
 - **Başla** · **Boşluk** ilerle · **R** şarkıyı tekrar çal · **P** duraklat · **Esc** lobiye dön.

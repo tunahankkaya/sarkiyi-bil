@@ -127,6 +127,10 @@
   @keyframes yuksel{from{transform:scaleY(0)}}
   @keyframes belir{from{opacity:0;transform:translateY(20px)}}
 
+  .pasif{position:fixed;inset:0;z-index:50;background:var(--mor3);display:none;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center;padding:5vw}
+  .pasif.on{display:flex}
+  .pasif h2{font-weight:900;font-size:clamp(30px,3.4vw,64px)}
+  .pasif p{font-weight:700;font-size:clamp(16px,1.4vw,26px);opacity:.85;max-width:900px;line-height:1.5}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -217,6 +221,11 @@
 
   <div class="baglanti" id="baglanti"><i></i><span>bağlanıyor…</span></div>
 </main>
+<div class="pasif" id="pasif">
+  <h2>Oyun başka bir sekmede açık</h2>
+  <p>Aynı oyunu iki sekme birden yönetirse telefonlar karışır. Bu sekme durduruldu, oyun en son açılan sekmeden devam ediyor.</p>
+  <button class="btn ana" onclick="location.reload()">Oyunu bu sekmeye al</button>
+</div>
 
 <script src="sarkilar.js"></script>
 <script src="lib/qrcode.js"></script>
@@ -244,7 +253,25 @@ function yeniDurum(eski) {
     cevaplar: {},              // pid -> {secim, ms}
   };
 }
-const kaydet = () => localStorage.setItem(KAYIT, JSON.stringify(st));
+/* Tek sekme kuralı: aynı oyunu yalnızca EN SON açılan sekme yönetir.
+   (İki sekme aynı PIN'le yayın yaparsa eski sekme telefonları geri çeker,
+   soru süre dolmadan kapanmış gibi görünür.) */
+const SEKME = Math.random().toString(36).slice(2, 10);
+let pasif = false;
+const kanal = 'BroadcastChannel' in window ? new BroadcastChannel('sarkiyibil_tv') : null;
+if (kanal) {
+  kanal.onmessage = (e) => { if (e.data && e.data.tip === 'ben' && e.data.id !== SEKME) pasifOl(); };
+  kanal.postMessage({ tip: 'ben', id: SEKME });
+}
+function pasifOl() {
+  if (pasif) return;
+  pasif = true;
+  clearInterval(sayacZamani); clearTimeout(bekleZamani); clearTimeout(yayinZamani);
+  try { durdur(); } catch {}
+  try { istemci && istemci.end(true); } catch {}
+  $('pasif').classList.add('on');
+}
+const kaydet = () => { if (!pasif) localStorage.setItem(KAYIT, JSON.stringify(st)); };
 
 /* --------------------------------------------------------------- bağlantı */
 let istemci = null, bagliMi = false, ilkBaglantiZamani = null;
@@ -273,6 +300,7 @@ function baglantiKur() {
 }
 
 function gelen(t, d) {
+  if (pasif) return;
   if (t.endsWith('/katil')) {
     if (!d.pid || typeof d.pid !== 'string') return;
     if ((st.atilan || []).includes(d.pid)) { yayinlaGecikmeli(); return; }
@@ -303,7 +331,7 @@ function gelen(t, d) {
 
 /* Telefonlara gönderilen tek mesaj: oyunun o anki hâli (kalıcı/retain). */
 function paket() {
-  const d = { v: 1, faz: st.faz, t: Date.now(), oy: {} };
+  const d = { v: 1, h: SEKME, faz: st.faz, t: Date.now(), oy: {} };
   for (const [p, o] of Object.entries(st.oyuncular)) d.oy[p] = o.ad;
   if (st.atilan && st.atilan.length) d.at = st.atilan;
   if (st.soru && st.faz !== 'lobi') {
@@ -325,7 +353,7 @@ function paket() {
 }
 let yayinZamani = null;
 function yayinla(hemen) {
-  if (!istemci || !bagliMi) return;
+  if (pasif || !istemci || !bagliMi) return;
   istemci.publish(konu(st.pin, 'durum'), paket(), { qos: 1, retain: true });
 }
 function yayinlaGecikmeli() { clearTimeout(yayinZamani); yayinZamani = setTimeout(yayinla, 250); }
@@ -497,7 +525,7 @@ function sayacCalistir() {
 }
 
 function soruBitir() {
-  if (st.faz !== 'soru') return;
+  if (pasif || st.faz !== 'soru') return;
   clearInterval(sayacZamani); clearTimeout(bekleZamani);
   const s = st.soru, T = st.sure * 1000;
   for (const [p, o] of Object.entries(st.oyuncular)) {
@@ -512,6 +540,7 @@ function soruBitir() {
 }
 
 function ilerle() {
+  if (pasif) return;
   if (st.faz === 'lobi') return oyunuBaslat();
   if (st.faz === 'soru') { if (!st.soru.hazir) return sureyiBaslat(); return soruBitir(); }
   if (st.faz === 'cevap') {

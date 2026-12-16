@@ -181,8 +181,12 @@ function basla() {
   }, 7000);
 }
 
+let sonH = null, sonT = 0;
 function gelen(d) {
   if (!d || d.v !== 1) return;
+  // Başka (eski) bir TV sekmesinden gelen daha eski mesajları yok say
+  if (d.h && sonH && d.h !== sonH && d.t < sonT) return;
+  if (d.h) { sonH = d.h; sonT = Math.max(sonT, d.t || 0); }
   son = d;
   if (d.faz === 'soru' && d.hazir && typeof d.kalan === 'number') yerelBitis = Date.now() + d.kalan;
   ciz();

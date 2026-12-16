@@ -51,6 +51,8 @@
   .ayar label{display:flex;gap:.5em;align-items:center;background:rgba(0,0,0,.22);padding:.45em .8em;border-radius:8px}
   .ayar select{background:#fff;color:var(--mor);border:0;border-radius:6px;padding:.2em .4em;font-weight:800}
   .ayar input{width:1.1em;height:1.1em;accent-color:#fff}
+  .ayar input[type=number]{width:3.4em;background:#fff;color:var(--mor);border:0;border-radius:6px;padding:.2em .3em;font:800 1em Montserrat;text-align:center}
+  .ayar .adim{width:1.8em;height:1.8em;border:0;border-radius:6px;background:rgba(255,255,255,.18);color:#fff;font-weight:900;font-size:1em;line-height:1}
   .adetBilgi{background:rgba(0,0,0,.22);padding:.45em .8em;border-radius:8px;font-weight:800}
   .baglanti{position:absolute;right:1vw;bottom:.6vh;font-size:12px;font-weight:700;opacity:.7}
   .baglanti i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#aaa;margin-right:5px}
@@ -163,7 +165,10 @@
     <div class="lobiAlt">
       <div class="ayar">
         <span class="adetBilgi" id="adetBilgi"></span>
-        <label>Süre <select id="sure"><option value="15">15 sn</option><option value="20" selected>20 sn</option><option value="30">30 sn</option></select></label>
+        <label>Süre
+          <button type="button" class="adim" data-adim="-5" aria-label="5 saniye azalt">−</button>
+          <input type="number" id="sure" min="5" max="120" step="1" value="20" inputmode="numeric">
+          <button type="button" class="adim" data-adim="5" aria-label="5 saniye artır">+</button> sn</label>
         <label><input type="checkbox" id="karistir" checked> Karışık sıra</label>
         <button class="btn koyu" id="sesTest">🔊 Ses testi</button>
         <button class="btn koyu" id="yeniOyun">Yeni PIN</button>
@@ -176,7 +181,7 @@
   <section class="ekran" id="soru">
     <div class="soruUst">
       <div class="rozet" id="soruNo">1 / 15</div>
-      <div class="rozet" id="pinKucuk">PIN</div>
+      <div style="display:flex;gap:.6vw"><div class="rozet" id="sureRozet" title="+ / − ile değiştir"></div><div class="rozet" id="pinKucuk">PIN</div></div>
     </div>
     <div class="soruBaslik" id="soruBaslik">Bu şarkı hangisi?</div>
     <div class="sahne">
@@ -191,7 +196,7 @@
     </div>
     <div class="secenekler" id="secenekler"></div>
     <div class="soruAlt">
-      <div class="ipucu"><kbd>Boşluk</kbd> ilerle · <kbd>R</kbd> şarkıyı baştan çal · <kbd>P</kbd> duraklat · <kbd>Esc</kbd> lobiye dön</div>
+      <div class="ipucu"><kbd>Boşluk</kbd> ilerle · <kbd>R</kbd> şarkıyı baştan çal · <kbd>P</kbd> duraklat · <kbd>+</kbd><kbd>−</kbd> süre · <kbd>Esc</kbd> lobiye dön</div>
       <div class="tuslar">
         <button class="btn koyu" id="tekrar">↺ Tekrar çal</button>
         <button class="btn" id="ileri">Süreyi bitir</button>
@@ -320,7 +325,7 @@ function gelen(t, d) {
     const secim = Number(d.secim);
     if (!(secim >= 0 && secim <= 3)) return;
     const ms = Math.max(0, Date.now() - s.bas);
-    if (ms > st.sure * 1000 + 800) return;     // süre bitmiş
+    if (ms > soruSuresi() * 1000 + 800) return;     // süre bitmiş
     st.cevaplar[d.pid] = { secim, ms };
     kaydet();
     $('cevapSay').textContent = Object.keys(st.cevaplar).length;
@@ -339,7 +344,7 @@ function paket() {
     d.qid = s.qid; d.no = st.no + 1; d.toplam = st.sira.length;
     d.sec = s.sec.map((i) => [SARKI[i].ad, SARKI[i].sanatci]);
     d.hazir = !!s.hazir;
-    d.sure = st.sure;
+    d.sure = soruSuresi();
     if (st.faz === 'soru' && s.hazir) { d.kalan = Math.max(0, s.bit - Date.now()); d.cvp = Object.keys(st.cevaplar); }
   }
   if (st.faz === 'cevap' || st.faz === 'siralama' || st.faz === 'final') {
@@ -456,6 +461,15 @@ function siraliOyuncular() { return Object.entries(st.oyuncular).sort((a, b) => 
 
 /* Yanlış şıklar: önce aynı dil + aynı tür, yetmezse aynı dil, en son herhangi biri.
    (Türkçe şarkıya 3 İngilizce şık gelip cevabı ele vermesin.) */
+const soruSuresi = () => (st.soru && st.soru.sure) || st.sure;
+function sureAyarla(v) {
+  v = Math.round(+v);
+  if (!(v >= 5)) v = 5;
+  st.sure = Math.min(120, v); kaydet();
+  $('sure').value = st.sure;
+  $('sureRozet').textContent = st.faz === 'soru' && st.soru && st.soru.sure !== st.sure
+    ? `⏱ ${st.soru.sure} sn → sonraki ${st.sure} sn` : `⏱ ${st.sure} sn`;
+}
 function benzerSiklar(si) {
   const h = SARKI[si], secilen = [];
   const havuzlar = [
@@ -491,7 +505,7 @@ function soruBaslat() {
   const si = st.sira[st.no];
   const digerleri = benzerSiklar(si);
   const sec = karistir([si, ...digerleri]);
-  st.soru = { qid: st.no + '-' + Date.now().toString(36), si, sec, dogru: sec.indexOf(si), hazir: false, bas: 0, bit: 0 };
+  st.soru = { qid: st.no + '-' + Date.now().toString(36), si, sec, dogru: sec.indexOf(si), hazir: false, bas: 0, bit: 0, sure: st.sure };
   st.cevaplar = {};
   st.faz = 'soru';
   kaydet(); goster('soru'); soruCiz(); yayinla();
@@ -509,14 +523,14 @@ function soruBaslat() {
 
 function sureyiBaslat() {
   clearTimeout(bekleZamani);
-  const s = st.soru; s.hazir = true; s.bas = Date.now(); s.bit = s.bas + st.sure * 1000;
+  const s = st.soru; s.hazir = true; s.bas = Date.now(); s.bit = s.bas + soruSuresi() * 1000;
   kaydet(); yayinla(); sayacCalistir();
 }
 function sayacCalistir() {
   clearInterval(sayacZamani);
   const tik = () => {
     if (st.faz !== 'soru') return clearInterval(sayacZamani);
-    const kalan = st.soru.hazir ? Math.max(0, Math.ceil((st.soru.bit - Date.now()) / 1000)) : st.sure;
+    const kalan = st.soru.hazir ? Math.max(0, Math.ceil((st.soru.bit - Date.now()) / 1000)) : soruSuresi();
     $('sayac').textContent = kalan;
     $('sayac').classList.toggle('az', st.soru.hazir && kalan <= 5);
     if (st.soru.hazir && Date.now() >= st.soru.bit) { clearInterval(sayacZamani); soruBitir(); }
@@ -527,7 +541,7 @@ function sayacCalistir() {
 function soruBitir() {
   if (pasif || st.faz !== 'soru') return;
   clearInterval(sayacZamani); clearTimeout(bekleZamani);
-  const s = st.soru, T = st.sure * 1000;
+  const s = st.soru, T = soruSuresi() * 1000;
   for (const [p, o] of Object.entries(st.oyuncular)) {
     const c = st.cevaplar[p];
     if (!c) { o.son = 0; o.dogru = null; continue; }
@@ -585,7 +599,7 @@ function lobiCiz() {
     ? oy.map(([p, o]) => `<button class="oyuncu" data-pid="${kacis(p)}" title="Çıkarmak için tıkla">${kacis(o.ad)}</button>`).join('')
     : `<div class="bos">Oyuncular bekleniyor…<br>Takım adını yazan burada görünecek.</div>`;
   $('adetBilgi').textContent = `♫ ${SARKI.length} şarkı`;
-  $('sure').value = st.sure; $('karistir').checked = st.karistir;
+  sureAyarla(st.sure); $('karistir').checked = st.karistir;
 }
 
 function soruCiz() {
@@ -594,6 +608,7 @@ function soruCiz() {
   const ekran = $('soru');
   ekran.classList.toggle('cevapAcik', acik);
   $('soruNo').textContent = `${st.no + 1} / ${st.sira.length}`;
+  sureAyarla(st.sure);
   const dogruSarki = SARKI[s.si];
   $('soruBaslik').innerHTML = acik
     ? `${kacis(dogruSarki.ad)}<small>${kacis(dogruSarki.sanatci)}</small>`
@@ -659,16 +674,18 @@ $('oyuncular').onclick = (e) => {
   const o = st.oyuncular[b.dataset.pid];
   if (o && confirm(`"${o.ad}" oyundan çıkarılsın mı?`)) { delete st.oyuncular[b.dataset.pid]; (st.atilan = st.atilan || []).push(b.dataset.pid); kaydet(); lobiCiz(); yayinla(); }
 };
-['sure', 'karistir'].forEach((id) => $(id).addEventListener('change', () => {
-  const sirayiEtkiler = id !== 'sure';
-  st.sure = +$('sure').value; st.karistir = $('karistir').checked; kaydet();
-  if (sirayiEtkiler) siraHazirla();
-}));
+$('sure').addEventListener('change', () => sureAyarla($('sure').value));
+document.querySelectorAll('.adim').forEach((b) => b.addEventListener('click', () => sureAyarla(st.sure + +b.dataset.adim)));
+$('karistir').addEventListener('change', () => { st.karistir = $('karistir').checked; kaydet(); siraHazirla(); });
+// Tıklanan düğme odakta kalmasın (yoksa Boşluk/Enter onu tekrar tetikler)
+document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) b.blur(); });
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input,select')) return;
   if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') { e.preventDefault(); ilerle(); }
   else if (e.code === 'KeyR' && st.soru && st.faz !== 'lobi') cal(st.soru.si);
   else if (e.code === 'KeyP' && ytHazir()) { const o = OY[aktif]; o.getPlayerState() === 1 ? o.pauseVideo() : o.playVideo(); }
+  else if (e.key === '+' || e.code === 'NumpadAdd' || e.code === 'Equal') sureAyarla(st.sure + 5);
+  else if (e.key === '-' || e.code === 'NumpadSubtract' || e.code === 'Minus') sureAyarla(st.sure - 5);
   else if (e.code === 'Escape') lobiyeDon();
   else if (e.code === 'KeyF') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 });

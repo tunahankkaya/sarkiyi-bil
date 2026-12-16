@@ -51,6 +51,7 @@
   .ayar label{display:flex;gap:.5em;align-items:center;background:rgba(0,0,0,.22);padding:.45em .8em;border-radius:8px}
   .ayar select{background:#fff;color:var(--mor);border:0;border-radius:6px;padding:.2em .4em;font-weight:800}
   .ayar input{width:1.1em;height:1.1em;accent-color:#fff}
+  .adetBilgi{background:rgba(0,0,0,.22);padding:.45em .8em;border-radius:8px;font-weight:800}
   .baglanti{position:absolute;right:1vw;bottom:.6vh;font-size:12px;font-weight:700;opacity:.7}
   .baglanti i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#aaa;margin-right:5px}
   .baglanti.bagli i{background:#3ee07a}.baglanti.kopuk i,.baglanti.hata i{background:#ff5470}
@@ -157,7 +158,7 @@
     <div class="oyuncular" id="oyuncular"></div>
     <div class="lobiAlt">
       <div class="ayar">
-        <label>Şarkı <select id="adet"></select></label>
+        <span class="adetBilgi" id="adetBilgi"></span>
         <label>Süre <select id="sure"><option value="15">15 sn</option><option value="20" selected>20 sn</option><option value="30">30 sn</option></select></label>
         <label><input type="checkbox" id="karistir" checked> Karışık sıra</label>
         <button class="btn koyu" id="sesTest">🔊 Ses testi</button>
@@ -415,12 +416,6 @@ function sesTesti() {
   else if (k !== undefined) HEDEF[k].mod = 'test';
   else yukle(1 - aktif, si, 'test');
 }
-function sustur() {                      // çalan şarkıyı durdur (öteki hazır beklemeye devam eder)
-  const k = aktif;
-  if (ytHazir() && HEDEF[k]) { OY[k].pauseVideo(); OY[k].mute(); }
-  HEDEF[k] = null;
-  $('soru').classList.remove('caliyor');
-}
 function durdur() {                      // her şeyi durdur
   if (ytHazir()) [0, 1].forEach((k) => OY[k].stopVideo());
   HEDEF[0] = HEDEF[1] = null;
@@ -431,14 +426,31 @@ function durdur() {                      // her şeyi durdur
 function karistir(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function siraliOyuncular() { return Object.entries(st.oyuncular).sort((a, b) => b[1].puan - a[1].puan || a[1].katilis - b[1].katilis); }
 
+/* Yanlış şıklar: önce aynı dil + aynı tür, yetmezse aynı dil, en son herhangi biri.
+   (Türkçe şarkıya 3 İngilizce şık gelip cevabı ele vermesin.) */
+function benzerSiklar(si) {
+  const h = SARKI[si], secilen = [];
+  const havuzlar = [
+    (s) => s.dil === h.dil && s.tur === h.tur,
+    (s) => s.dil === h.dil,
+    () => true,
+  ];
+  for (const uygun of havuzlar) {
+    const aday = karistir(SARKI.map((_, i) => i).filter((i) => i !== si && !secilen.includes(i) && uygun(SARKI[i])));
+    secilen.push(...aday.slice(0, 3 - secilen.length));
+    if (secilen.length === 3) break;
+  }
+  return secilen;
+}
 function siraHazirla() {
+  st.adet = SARKI.length;
   const idx = SARKI.map((_, i) => i);
-  st.sira = (st.karistir ? karistir(idx) : idx).slice(0, st.adet);
+  st.sira = st.karistir ? karistir(idx) : idx;
   kaydet(); onYukle();
 }
 function oyunuBaslat() {
   if (!Object.keys(st.oyuncular).length && !confirm('Henüz kimse katılmadı. Yine de başlatılsın mı?')) return;
-  if (st.sira.length !== st.adet) siraHazirla();
+  if (st.sira.length !== SARKI.length) siraHazirla();
   st.no = -1;
   for (const o of Object.values(st.oyuncular)) { o.puan = 0; o.son = 0; o.dogru = null; }
   soruBaslat();
@@ -449,7 +461,7 @@ function soruBaslat() {
   st.no++;
   if (st.no >= st.sira.length) return finale();
   const si = st.sira[st.no];
-  const digerleri = karistir(SARKI.map((_, i) => i).filter((i) => i !== si)).slice(0, 3);
+  const digerleri = benzerSiklar(si);
   const sec = karistir([si, ...digerleri]);
   st.soru = { qid: st.no + '-' + Date.now().toString(36), si, sec, dogru: sec.indexOf(si), hazir: false, bas: 0, bit: 0 };
   st.cevaplar = {};
@@ -505,7 +517,7 @@ function ilerle() {
   if (st.faz === 'cevap') {
     if (st.no + 1 >= st.sira.length) return finale();
     st.faz = 'siralama'; kaydet(); siralamaCiz(); goster('siralama'); yayinla();
-    sustur(); onYukle(); return;
+    onYukle(); return;                    // şarkı sıralamada da çalmaya devam eder
   }
   if (st.faz === 'siralama') return soruBaslat();
 }
@@ -543,12 +555,8 @@ function lobiCiz() {
   $('oyuncular').innerHTML = oy.length
     ? oy.map(([p, o]) => `<button class="oyuncu" data-pid="${kacis(p)}" title="Çıkarmak için tıkla">${kacis(o.ad)}</button>`).join('')
     : `<div class="bos">Oyuncular bekleniyor…<br>Takım adını yazan burada görünecek.</div>`;
-  const adet = $('adet');
-  if (!adet.options.length) {
-    [10, 15, 20, 25, SARKI.length].filter((v, i, a) => v <= SARKI.length && a.indexOf(v) === i)
-      .forEach((v) => adet.add(new Option(v === SARKI.length ? `Hepsi (${v})` : v, v)));
-  }
-  adet.value = st.adet; $('sure').value = st.sure; $('karistir').checked = st.karistir;
+  $('adetBilgi').textContent = `♫ ${SARKI.length} şarkı`;
+  $('sure').value = st.sure; $('karistir').checked = st.karistir;
 }
 
 function soruCiz() {
@@ -622,9 +630,9 @@ $('oyuncular').onclick = (e) => {
   const o = st.oyuncular[b.dataset.pid];
   if (o && confirm(`"${o.ad}" oyundan çıkarılsın mı?`)) { delete st.oyuncular[b.dataset.pid]; (st.atilan = st.atilan || []).push(b.dataset.pid); kaydet(); lobiCiz(); yayinla(); }
 };
-['adet', 'sure', 'karistir'].forEach((id) => $(id).addEventListener('change', () => {
+['sure', 'karistir'].forEach((id) => $(id).addEventListener('change', () => {
   const sirayiEtkiler = id !== 'sure';
-  st.adet = +$('adet').value; st.sure = +$('sure').value; st.karistir = $('karistir').checked; kaydet();
+  st.sure = +$('sure').value; st.karistir = $('karistir').checked; kaydet();
   if (sirayiEtkiler) siraHazirla();
 }));
 document.addEventListener('keydown', (e) => {
@@ -644,7 +652,7 @@ if (st.faz === 'soru' && st.soru) soruBitir();
    siralama: () => { siralamaCiz(); goster('siralama'); }, final: () => { finalCiz(); goster('final'); } }[st.faz] || (() => { goster('lobi'); lobiCiz(); }))();
 qrCiz();
 baglantiKur();
-if (st.faz === 'lobi' && !st.sira.length) siraHazirla();
+if (st.faz === 'lobi' && st.sira.length !== SARKI.length) siraHazirla();
 </script>
 </body>
 </html>

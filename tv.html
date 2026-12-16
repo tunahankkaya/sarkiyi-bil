@@ -130,7 +130,7 @@
 </style>
 </head>
 <body>
-<div id="ytKutu"><div id="yt"></div></div>
+<div id="ytKutu"><div id="yt0"></div><div id="yt1"></div></div>
 
 <main id="app">
 
@@ -331,71 +331,101 @@ function yayinlaGecikmeli() { clearTimeout(yayinZamani); yayinZamani = setTimeou
 setInterval(() => { if (st.faz !== 'soru') yayinla(); }, 15000); // nabız
 
 /* --------------------------------------------------------------- YouTube
-   YouTube bazen şarkıdan önce reklam gösterir. Bu yüzden:
-   - sıradaki şarkı, sıralama/lobi ekranındayken SESSİZ yüklenir; reklam o sırada
-     sessizce akar, şarkı başlayınca durdurulup başa sarılır ve bekletilir (mod 'on').
-   - soru açılınca hazır şarkı anında sesli çalar (mod 'soru').
-   - şarkı (reklam değil) gerçekten çalmaya başlayana kadar ses kapalı kalır ve süre işlemez. */
-let oynatici = null, ytHazir = false, hedef = null, testZamani = null;
+   YouTube bazen şarkıdan önce reklam gösterir. Bu yüzden İKİ oynatıcı var:
+   biri o anki şarkıyı çalarken öteki sıradaki şarkıyı SESSİZ yükler. Reklam o sırada
+   sessizce akar; şarkı başlayınca durdurulup başa sarılır ve bekletilir (mod 'on').
+   Soru açılınca hazır şarkı anında sesli çalar (mod 'soru'). Şarkı (reklam değil)
+   gerçekten çalmaya başlayana kadar ses kapalı kalır ve süre işlemez.
+   (TV tarayıcısında YouTube Premium ile giriş yapılırsa reklam hiç çıkmaz.) */
+const OY = [null, null];                 // iki oynatıcı
+const HEDEF = [null, null];              // her birinde {si, mod: 'on'|'soru'|'test', icerik}
+let hazirSayisi = 0, aktif = 0, testZamani = null;
+const ytHazir = () => hazirSayisi === 2;
 window.onYouTubeIframeAPIReady = () => {
-  oynatici = new YT.Player('yt', {
-    width: 320, height: 180,
-    playerVars: { controls: 0, disablekb: 1, playsinline: 1, rel: 0, fs: 0, iv_load_policy: 3, origin: location.origin },
-    events: {
-      onReady: () => { ytHazir = true; oynatici.setVolume(100); onYukle(); },
-      onStateChange: (e) => {
-        const oynuyor = e.data === YT.PlayerState.PLAYING;
-        $('soru').classList.toggle('caliyor', oynuyor && !!hedef && hedef.mod !== 'on');
-        if (!oynuyor || !hedef) return;
-        if (!hedef.icerik) {
-          hedef.icerik = true;
-          if (hedef.mod === 'on') { oynatici.pauseVideo(); oynatici.seekTo(SARKI[hedef.si].bas || 0, true); return; }
-        }
-        if (hedef.mod === 'on') { oynatici.pauseVideo(); return; }
-        oynatici.unMute(); oynatici.setVolume(100);
-        $('yukleniyor').textContent = '';
-        if (hedef.mod === 'soru' && st.faz === 'soru' && st.soru && !st.soru.hazir) sureyiBaslat();
-        if (hedef.mod === 'test') {
-          clearTimeout(testZamani);
-          testZamani = setTimeout(() => { if (hedef && hedef.mod === 'test') { hedef.mod = 'on'; oynatici.pauseVideo(); oynatici.mute(); oynatici.seekTo(SARKI[hedef.si].bas || 0, true); } }, 4000);
-        }
+  [0, 1].forEach((k) => {
+    OY[k] = new YT.Player('yt' + k, {
+      width: 320, height: 180,
+      playerVars: { controls: 0, disablekb: 1, playsinline: 1, rel: 0, fs: 0, iv_load_policy: 3, origin: location.origin },
+      events: {
+        onReady: () => { OY[k].mute(); if (++hazirSayisi === 2) onYukle(); },
+        onStateChange: (e) => durumDegisti(k, e.data),
+        onError: (e) => {
+          const h = HEDEF[k];
+          if (h && h.mod === 'soru' && st.faz === 'soru' && st.soru && !st.soru.hazir) {
+            $('yukleniyor').textContent = 'Bu şarkı açılamadı (hata ' + e.data + '). Boşluk ile geçebilirsin.';
+            sureyiBaslat();
+          }
+        },
       },
-      onError: (e) => {
-        if (st.faz === 'soru' && st.soru && !st.soru.hazir && hedef && hedef.mod === 'soru') {
-          $('yukleniyor').textContent = 'Bu şarkı açılamadı (hata ' + e.data + '). Boşluk ile geçebilirsin.';
-          sureyiBaslat();
-        }
-      },
-    },
+    });
   });
 };
 const yts = document.createElement('script'); yts.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(yts);
 
-function yukle(si, mod) {
+function durumDegisti(k, d) {
+  const o = OY[k], h = HEDEF[k];
+  const oynuyor = d === YT.PlayerState.PLAYING;
+  if (k === aktif) $('soru').classList.toggle('caliyor', oynuyor && !!h && h.mod !== 'on');
+  if (!oynuyor || !h) return;
+  if (!h.icerik) {                         // reklam bitti, asıl şarkı başladı
+    h.icerik = true;
+    if (h.mod === 'on') { o.pauseVideo(); o.seekTo(SARKI[h.si].bas || 0, true); return; }
+  }
+  if (h.mod === 'on') { o.pauseVideo(); return; }
+  o.unMute(); o.setVolume(100);
+  if (k === aktif) $('yukleniyor').textContent = '';
+  if (h.mod === 'soru' && st.faz === 'soru' && st.soru && !st.soru.hazir && st.soru.si === h.si) sureyiBaslat();
+  if (h.mod === 'test') {
+    clearTimeout(testZamani);
+    testZamani = setTimeout(() => { if (HEDEF[k] && HEDEF[k].mod === 'test') { HEDEF[k].mod = 'on'; o.pauseVideo(); o.mute(); o.seekTo(SARKI[h.si].bas || 0, true); } }, 4000);
+  }
+}
+function yukle(k, si, mod) {
   if (si == null || !SARKI[si]) return;
-  if (!ytHazir) { setTimeout(() => yukle(si, mod), 500); return; }
-  hedef = { si, mod, icerik: false };
-  oynatici.mute();
-  oynatici.loadVideoById({ videoId: SARKI[si].id, startSeconds: SARKI[si].bas || 0 });
+  if (!ytHazir()) { setTimeout(() => yukle(k, si, mod), 500); return; }
+  HEDEF[k] = { si, mod, icerik: false };
+  OY[k].mute();
+  OY[k].loadVideoById({ videoId: SARKI[si].id, startSeconds: SARKI[si].bas || 0 });
 }
-function onYukle() {                       // o anki ekrana göre sıradaki şarkıyı sessizce hazırla
-  if (!ytHazir) return;
-  if (st.faz === 'lobi' && st.sira.length) yukle(st.sira[0], 'on');
-  else if (st.faz === 'siralama' && st.no + 1 < st.sira.length) yukle(st.sira[st.no + 1], 'on');
+const yuvasi = (si) => [0, 1].find((k) => HEDEF[k] && HEDEF[k].si === si);
+function onHazirla(si) {                 // bir şarkıyı boştaki oynatıcıda sessizce hazırla
+  if (si == null || yuvasi(si) !== undefined) return;
+  const k = 1 - aktif;
+  yukle(k, si, 'on');
 }
-function cal(si) {                         // soru sırasında sesli çal / baştan çal
-  if (!ytHazir) { $('yukleniyor').textContent = 'YouTube yükleniyor…'; setTimeout(() => cal(si), 500); return; }
-  if (hedef && hedef.si === si) {
-    hedef.mod = 'soru';
-    if (hedef.icerik) { oynatici.seekTo(SARKI[si].bas || 0, true); oynatici.unMute(); oynatici.playVideo(); }
-  } else yukle(si, 'soru');
+function onYukle() {                     // o anki ekrana göre sıradaki şarkıyı hazırla
+  if (!ytHazir()) return;
+  if (st.faz === 'lobi' && st.sira.length) onHazirla(st.sira[0]);
+  else if ((st.faz === 'soru' || st.faz === 'cevap' || st.faz === 'siralama') && st.no + 1 < st.sira.length) onHazirla(st.sira[st.no + 1]);
+}
+function cal(si) {                       // soru sırasında sesli çal / baştan çal
+  if (!ytHazir()) { $('yukleniyor').textContent = 'YouTube yükleniyor…'; setTimeout(() => cal(si), 500); return; }
+  let k = yuvasi(si);
+  if (k !== aktif && HEDEF[aktif] && OY[aktif]) { OY[aktif].pauseVideo(); OY[aktif].mute(); HEDEF[aktif].mod = 'on'; }
+  if (k === undefined) return yukle(aktif, si, 'soru');   // hazırlanmamışsa çalan oynatıcıya yükle
+  aktif = k;
+  HEDEF[k].mod = 'soru';
+  if (HEDEF[k].icerik) { OY[k].seekTo(SARKI[si].bas || 0, true); OY[k].unMute(); OY[k].playVideo(); }
 }
 function sesTesti() {
-  if (!ytHazir) return;
-  if (hedef && hedef.icerik) { hedef.mod = 'test'; oynatici.unMute(); oynatici.playVideo(); }
-  else yukle(st.sira[0] ?? 0, 'test');
+  if (!ytHazir()) return;
+  const si = st.sira[0] ?? 0;
+  const k = yuvasi(si);
+  if (k !== undefined && HEDEF[k].icerik) { HEDEF[k].mod = 'test'; OY[k].unMute(); OY[k].playVideo(); }
+  else if (k !== undefined) HEDEF[k].mod = 'test';
+  else yukle(1 - aktif, si, 'test');
 }
-function durdur() { if (ytHazir) oynatici.stopVideo(); hedef = null; $('soru').classList.remove('caliyor'); }
+function sustur() {                      // çalan şarkıyı durdur (öteki hazır beklemeye devam eder)
+  const k = aktif;
+  if (ytHazir() && HEDEF[k]) { OY[k].pauseVideo(); OY[k].mute(); }
+  HEDEF[k] = null;
+  $('soru').classList.remove('caliyor');
+}
+function durdur() {                      // her şeyi durdur
+  if (ytHazir()) [0, 1].forEach((k) => OY[k].stopVideo());
+  HEDEF[0] = HEDEF[1] = null;
+  $('soru').classList.remove('caliyor');
+}
 
 /* ----------------------------------------------------------- oyun akışı */
 function karistir(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -427,6 +457,7 @@ function soruBaslat() {
   kaydet(); goster('soru'); soruCiz(); yayinla();
   $('yukleniyor').textContent = 'Şarkı yükleniyor…';
   cal(si);
+  setTimeout(onYukle, 1500);             // sıradaki şarkı öteki oynatıcıda sessizce yüklensin
   // Reklam varsa şarkı gecikebilir: önce uyar, 30 sn'de hâlâ yoksa süreyi yine de başlat
   clearTimeout(bekleZamani);
   bekleZamani = setTimeout(() => {
@@ -474,7 +505,7 @@ function ilerle() {
   if (st.faz === 'cevap') {
     if (st.no + 1 >= st.sira.length) return finale();
     st.faz = 'siralama'; kaydet(); siralamaCiz(); goster('siralama'); yayinla();
-    durdur(); onYukle(); return;
+    sustur(); onYukle(); return;
   }
   if (st.faz === 'siralama') return soruBaslat();
 }
@@ -600,7 +631,7 @@ document.addEventListener('keydown', (e) => {
   if (e.target.matches('input,select')) return;
   if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') { e.preventDefault(); ilerle(); }
   else if (e.code === 'KeyR' && st.soru && st.faz !== 'lobi') cal(st.soru.si);
-  else if (e.code === 'KeyP' && ytHazir) { oynatici.getPlayerState() === 1 ? oynatici.pauseVideo() : oynatici.playVideo(); }
+  else if (e.code === 'KeyP' && ytHazir()) { const o = OY[aktif]; o.getPlayerState() === 1 ? o.pauseVideo() : o.playVideo(); }
   else if (e.code === 'Escape') lobiyeDon();
   else if (e.code === 'KeyF') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 });

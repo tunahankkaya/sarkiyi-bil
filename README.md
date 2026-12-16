@@ -5,14 +5,14 @@ Hesap, uygulama ya da sunucu kurmak gerekmez.
 
 | Sayfa | Kim açar | Adres |
 |---|---|---|
-| `tv.html` | Sunucu, TV'ye bağlı bilgisayarda | `https://KULLANICI.github.io/sarkiyi-bil/tv.html` |
-| `index.html` | Oyuncular, telefonda (QR kodla) | `https://KULLANICI.github.io/sarkiyi-bil/` |
+| `tv.html` | Sunucu, TV'ye bağlı bilgisayarda | `https://tunahankkaya.github.io/sarkiyi-bil/tv.html` |
+| `index.html` | Oyuncular, telefonda (QR kodla) | `https://tunahankkaya.github.io/sarkiyi-bil/` |
 
 ## GitHub Pages'e yükleme (bir kez)
 1. github.com → **New repository** → ad: `sarkiyi-bil`, **Public** → Create.
 2. **Add file → Upload files** → bu klasördeki her şeyi (`lib` klasörü dahil) sürükle → Commit.
 3. **Settings → Pages** → Source: *Deploy from a branch* → Branch: `main` / `(root)` → Save.
-4. 1–2 dakika sonra `https://KULLANICI.github.io/sarkiyi-bil/tv.html` açılır.
+4. 1–2 dakika sonra `https://tunahankkaya.github.io/sarkiyi-bil/tv.html` açılır.
 
 ## Oyun gecesi
 - **Reklam olmasın:** TV bilgisayarındaki tarayıcıda YouTube Premium hesabıyla youtube.com'a giriş yap.

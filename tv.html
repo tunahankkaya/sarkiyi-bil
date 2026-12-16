@@ -330,42 +330,85 @@ function yayinla(hemen) {
 function yayinlaGecikmeli() { clearTimeout(yayinZamani); yayinZamani = setTimeout(yayinla, 250); }
 setInterval(() => { if (st.faz !== 'soru') yayinla(); }, 15000); // nabız
 
-/* --------------------------------------------------------------- YouTube */
-let oynatici = null, ytHazir = false, klipBitis = null;
+/* --------------------------------------------------------------- YouTube
+   YouTube bazen şarkıdan önce reklam gösterir. Bu yüzden:
+   - sıradaki şarkı, sıralama/lobi ekranındayken SESSİZ yüklenir; reklam o sırada
+     sessizce akar, şarkı başlayınca durdurulup başa sarılır ve bekletilir (mod 'on').
+   - soru açılınca hazır şarkı anında sesli çalar (mod 'soru').
+   - şarkı (reklam değil) gerçekten çalmaya başlayana kadar ses kapalı kalır ve süre işlemez. */
+let oynatici = null, ytHazir = false, hedef = null, testZamani = null;
 window.onYouTubeIframeAPIReady = () => {
   oynatici = new YT.Player('yt', {
     width: 320, height: 180,
     playerVars: { controls: 0, disablekb: 1, playsinline: 1, rel: 0, fs: 0, iv_load_policy: 3, origin: location.origin },
     events: {
-      onReady: () => { ytHazir = true; oynatici.setVolume(100); },
+      onReady: () => { ytHazir = true; oynatici.setVolume(100); onYukle(); },
       onStateChange: (e) => {
-        const caliyor = e.data === YT.PlayerState.PLAYING;
-        $('soru').classList.toggle('caliyor', caliyor);
-        if (caliyor) { $('yukleniyor').textContent = ''; if (st.faz === 'soru' && st.soru && !st.soru.hazir) sureyiBaslat(); }
-        if (caliyor && testModu) { clearTimeout(testModu); testModu = setTimeout(() => { oynatici.stopVideo(); testModu = null; }, 4000); }
+        const oynuyor = e.data === YT.PlayerState.PLAYING;
+        $('soru').classList.toggle('caliyor', oynuyor && !!hedef && hedef.mod !== 'on');
+        if (!oynuyor || !hedef) return;
+        if (!hedef.icerik) {
+          hedef.icerik = true;
+          if (hedef.mod === 'on') { oynatici.pauseVideo(); oynatici.seekTo(SARKI[hedef.si].bas || 0, true); return; }
+        }
+        if (hedef.mod === 'on') { oynatici.pauseVideo(); return; }
+        oynatici.unMute(); oynatici.setVolume(100);
+        $('yukleniyor').textContent = '';
+        if (hedef.mod === 'soru' && st.faz === 'soru' && st.soru && !st.soru.hazir) sureyiBaslat();
+        if (hedef.mod === 'test') {
+          clearTimeout(testZamani);
+          testZamani = setTimeout(() => { if (hedef && hedef.mod === 'test') { hedef.mod = 'on'; oynatici.pauseVideo(); oynatici.mute(); oynatici.seekTo(SARKI[hedef.si].bas || 0, true); } }, 4000);
+        }
       },
-      onError: (e) => { $('yukleniyor').textContent = 'Bu şarkı açılamadı (hata ' + e.data + '). Boşluk ile geçebilirsin.'; if (st.faz === 'soru' && st.soru && !st.soru.hazir) sureyiBaslat(); },
+      onError: (e) => {
+        if (st.faz === 'soru' && st.soru && !st.soru.hazir && hedef && hedef.mod === 'soru') {
+          $('yukleniyor').textContent = 'Bu şarkı açılamadı (hata ' + e.data + '). Boşluk ile geçebilirsin.';
+          sureyiBaslat();
+        }
+      },
     },
   });
 };
 const yts = document.createElement('script'); yts.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(yts);
-let testModu = null;
-function cal(si) {
-  if (!ytHazir) { $('yukleniyor').textContent = 'YouTube yükleniyor…'; setTimeout(() => cal(si), 500); return; }
-  const s = SARKI[si];
-  oynatici.loadVideoById({ videoId: s.id, startSeconds: s.bas || 0 });
+
+function yukle(si, mod) {
+  if (si == null || !SARKI[si]) return;
+  if (!ytHazir) { setTimeout(() => yukle(si, mod), 500); return; }
+  hedef = { si, mod, icerik: false };
+  oynatici.mute();
+  oynatici.loadVideoById({ videoId: SARKI[si].id, startSeconds: SARKI[si].bas || 0 });
 }
-function durdur() { if (ytHazir) oynatici.stopVideo(); $('soru').classList.remove('caliyor'); }
+function onYukle() {                       // o anki ekrana göre sıradaki şarkıyı sessizce hazırla
+  if (!ytHazir) return;
+  if (st.faz === 'lobi' && st.sira.length) yukle(st.sira[0], 'on');
+  else if (st.faz === 'siralama' && st.no + 1 < st.sira.length) yukle(st.sira[st.no + 1], 'on');
+}
+function cal(si) {                         // soru sırasında sesli çal / baştan çal
+  if (!ytHazir) { $('yukleniyor').textContent = 'YouTube yükleniyor…'; setTimeout(() => cal(si), 500); return; }
+  if (hedef && hedef.si === si) {
+    hedef.mod = 'soru';
+    if (hedef.icerik) { oynatici.seekTo(SARKI[si].bas || 0, true); oynatici.unMute(); oynatici.playVideo(); }
+  } else yukle(si, 'soru');
+}
+function sesTesti() {
+  if (!ytHazir) return;
+  if (hedef && hedef.icerik) { hedef.mod = 'test'; oynatici.unMute(); oynatici.playVideo(); }
+  else yukle(st.sira[0] ?? 0, 'test');
+}
+function durdur() { if (ytHazir) oynatici.stopVideo(); hedef = null; $('soru').classList.remove('caliyor'); }
 
 /* ----------------------------------------------------------- oyun akışı */
 function karistir(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function siraliOyuncular() { return Object.entries(st.oyuncular).sort((a, b) => b[1].puan - a[1].puan || a[1].katilis - b[1].katilis); }
 
-function oyunuBaslat() {
-  if (!Object.keys(st.oyuncular).length && !confirm('Henüz kimse katılmadı. Yine de başlatılsın mı?')) return;
-  st.adet = +$('adet').value; st.sure = +$('sure').value; st.karistir = $('karistir').checked;
+function siraHazirla() {
   const idx = SARKI.map((_, i) => i);
   st.sira = (st.karistir ? karistir(idx) : idx).slice(0, st.adet);
+  kaydet(); onYukle();
+}
+function oyunuBaslat() {
+  if (!Object.keys(st.oyuncular).length && !confirm('Henüz kimse katılmadı. Yine de başlatılsın mı?')) return;
+  if (st.sira.length !== st.adet) siraHazirla();
   st.no = -1;
   for (const o of Object.values(st.oyuncular)) { o.puan = 0; o.son = 0; o.dogru = null; }
   soruBaslat();
@@ -384,9 +427,13 @@ function soruBaslat() {
   kaydet(); goster('soru'); soruCiz(); yayinla();
   $('yukleniyor').textContent = 'Şarkı yükleniyor…';
   cal(si);
-  // şarkı 7 sn içinde başlamazsa (reklam / tarayıcı engeli) süreyi yine de başlat
+  // Reklam varsa şarkı gecikebilir: önce uyar, 30 sn'de hâlâ yoksa süreyi yine de başlat
   clearTimeout(bekleZamani);
-  bekleZamani = setTimeout(() => { if (st.faz === 'soru' && !st.soru.hazir) { $('yukleniyor').textContent = 'Ses gelmiyorsa R ile tekrar çal'; sureyiBaslat(); } }, 7000);
+  bekleZamani = setTimeout(() => {
+    if (st.faz !== 'soru' || st.soru.hazir) return;
+    $('yukleniyor').textContent = 'Reklam bitiyor… (Boşluk: süreyi hemen başlat)';
+    bekleZamani = setTimeout(() => { if (st.faz === 'soru' && !st.soru.hazir) { $('yukleniyor').textContent = 'Ses gelmiyorsa R ile tekrar çal'; sureyiBaslat(); } }, 24000);
+  }, 6000);
 }
 
 function sureyiBaslat() {
@@ -423,12 +470,13 @@ function soruBitir() {
 
 function ilerle() {
   if (st.faz === 'lobi') return oyunuBaslat();
-  if (st.faz === 'soru') { if (!st.soru.hazir) sureyiBaslat(); return soruBitir(); }
+  if (st.faz === 'soru') { if (!st.soru.hazir) return sureyiBaslat(); return soruBitir(); }
   if (st.faz === 'cevap') {
     if (st.no + 1 >= st.sira.length) return finale();
-    st.faz = 'siralama'; kaydet(); siralamaCiz(); goster('siralama'); yayinla(); return;
+    st.faz = 'siralama'; kaydet(); siralamaCiz(); goster('siralama'); yayinla();
+    durdur(); onYukle(); return;
   }
-  if (st.faz === 'siralama') { durdur(); return soruBaslat(); }
+  if (st.faz === 'siralama') return soruBaslat();
 }
 
 function finale() {
@@ -439,7 +487,7 @@ function lobiyeDon() {
   durdur(); clearInterval(sayacZamani);
   st.faz = 'lobi'; st.soru = null; st.no = -1; st.cevaplar = {};
   for (const o of Object.values(st.oyuncular)) { o.puan = 0; o.son = 0; o.dogru = null; }
-  kaydet(); goster('lobi'); lobiCiz(); yayinla();
+  kaydet(); goster('lobi'); lobiCiz(); yayinla(); siraHazirla();
 }
 
 /* ---------------------------------------------------------------- çizim */
@@ -532,11 +580,11 @@ $('ileri').onclick = ilerle;
 $('sonraki').onclick = ilerle;
 $('tekrar').onclick = () => st.soru && cal(st.soru.si);
 $('lobiyeDon').onclick = lobiyeDon;
-$('sesTest').onclick = () => { testModu = 1; cal(0); };
+$('sesTest').onclick = sesTesti;
 $('yeniOyun').onclick = () => {
   if (!confirm('Yeni PIN oluşturulsun mu? Katılmış oyuncular yeniden katılmak zorunda kalır.')) return;
   if (istemci && bagliMi) istemci.publish(konu(st.pin, 'durum'), '', { retain: true });
-  st = yeniDurum(st); kaydet(); lobiCiz(); baglantiKur();
+  st = yeniDurum(st); kaydet(); lobiCiz(); baglantiKur(); siraHazirla();
 };
 $('oyuncular').onclick = (e) => {
   const b = e.target.closest('.oyuncu'); if (!b) return;
@@ -544,7 +592,9 @@ $('oyuncular').onclick = (e) => {
   if (o && confirm(`"${o.ad}" oyundan çıkarılsın mı?`)) { delete st.oyuncular[b.dataset.pid]; (st.atilan = st.atilan || []).push(b.dataset.pid); kaydet(); lobiCiz(); yayinla(); }
 };
 ['adet', 'sure', 'karistir'].forEach((id) => $(id).addEventListener('change', () => {
+  const sirayiEtkiler = id !== 'sure';
   st.adet = +$('adet').value; st.sure = +$('sure').value; st.karistir = $('karistir').checked; kaydet();
+  if (sirayiEtkiler) siraHazirla();
 }));
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input,select')) return;
@@ -563,6 +613,7 @@ if (st.faz === 'soru' && st.soru) soruBitir();
    siralama: () => { siralamaCiz(); goster('siralama'); }, final: () => { finalCiz(); goster('final'); } }[st.faz] || (() => { goster('lobi'); lobiCiz(); }))();
 qrCiz();
 baglantiKur();
+if (st.faz === 'lobi' && !st.sira.length) siraHazirla();
 </script>
 </body>
 </html>

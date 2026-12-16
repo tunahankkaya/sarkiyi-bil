@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#46178F">
+<title>Şarkıyı Bil · Katıl</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{--mor:#46178F;--mor2:#381272;--k:#E21B3C;--m:#1368CE;--s:#D89E00;--y:#26890C}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{font-family:Montserrat,system-ui,sans-serif;background:var(--mor);color:#fff;display:flex;flex-direction:column;min-height:100dvh;overflow:hidden;
+       padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);transition:background .3s}
+  body.dogru{background:var(--y)} body.yanlis{background:var(--k)} body.bos{background:#4a4a5a}
+  button,input{font:inherit}
+  .ust{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:rgba(0,0,0,.18);font-weight:800;font-size:15px;min-height:50px}
+  .ust .ad{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+  .ust .puan{background:rgba(0,0,0,.3);border-radius:6px;padding:4px 10px}
+  .ekran{flex:1;display:none;flex-direction:column;min-height:0}
+  .ekran.on{display:flex}
+
+  /* giriş formları */
+  .form{margin:auto;width:min(360px,88vw);display:flex;flex-direction:column;gap:14px;align-items:stretch;text-align:center}
+  .logo{font-weight:900;font-size:38px;letter-spacing:-.02em;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:10px}
+  .logo svg{width:32px;height:32px}
+  .kutu{background:#fff;border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 6px 0 rgba(0,0,0,.2)}
+  .kutu input{border:2px solid #ccc;border-radius:6px;padding:14px;font-weight:800;font-size:20px;text-align:center;color:#333;width:100%}
+  .kutu input:focus{outline:none;border-color:var(--mor)}
+  .kutu button{border:0;border-radius:6px;padding:14px;background:#333;color:#fff;font-weight:800;font-size:18px;box-shadow:0 4px 0 #000}
+  .kutu button:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+  .hata{min-height:1.3em;font-weight:700;font-size:14px;color:#ffd1d9}
+
+  /* bilgi ekranı */
+  .bilgi{margin:auto;text-align:center;padding:24px;display:flex;flex-direction:column;align-items:center;gap:14px;max-width:440px}
+  .bilgi .ikon{width:96px;height:96px;display:flex;align-items:center;justify-content:center;font-size:64px;line-height:1}
+  .bilgi .ikon svg{width:96px;height:96px}
+  .bilgi h1{font-weight:900;font-size:clamp(28px,8vw,40px);line-height:1.1}
+  .bilgi p{font-weight:700;font-size:17px;opacity:.92;line-height:1.45}
+  .bilgi .buyuk{font-weight:900;font-size:clamp(30px,9vw,48px);background:rgba(0,0,0,.2);border-radius:10px;padding:8px 18px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .bilgi .kucuk{font-weight:700;font-size:14px;opacity:.85}
+  .bilgi button{border:0;border-radius:8px;padding:12px 22px;background:#fff;color:var(--mor);font-weight:800;font-size:16px}
+  .donen{width:56px;height:56px;border-radius:50%;border:7px solid rgba(255,255,255,.25);border-top-color:#fff;animation:don 1s linear infinite}
+  @keyframes don{to{transform:rotate(360deg)}}
+
+  /* cevap tuşları */
+  .tusUst{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;font-weight:800;font-size:15px}
+  .tusUst .geri{background:#fff;color:var(--mor);border-radius:50%;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px}
+  .tuslar{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px;padding:0 10px 10px}
+  .tus{border:0;border-radius:8px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;box-shadow:0 6px 0 rgba(0,0,0,.28);transition:transform .08s}
+  .tus:active{transform:translateY(4px) scale(.98);box-shadow:0 2px 0 rgba(0,0,0,.28)}
+  .tus .sekil{width:min(26vw,110px);height:min(26vw,110px)}
+  .tus .metin{font-weight:800;font-size:clamp(13px,3.8vw,18px);line-height:1.15;text-align:center;overflow-wrap:anywhere}
+  .tus .metin small{display:block;font-weight:600;font-size:.82em;opacity:.9}
+
+  .secilen{width:96px;height:96px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+  .secilen .sekil{width:60px;height:60px}
+  .dogruCevap{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.2);border-radius:8px;padding:10px 14px;font-weight:800;font-size:16px;text-align:left}
+  .dogruCevap .sekil{width:28px;height:28px;flex:none}
+  .dogruCevap small{display:block;font-weight:600;opacity:.85}
+  .serit{display:inline-block;background:rgba(0,0,0,.3);border-radius:8px;padding:8px 18px;font-weight:900;font-size:26px}
+  .bag{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(0,0,0,.65);border-radius:20px;padding:6px 14px;font-size:13px;font-weight:700;display:none}
+  .bag.on{display:block}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="ust" id="ust" style="display:none"><span class="ad" id="ustAd"></span><span class="puan" id="ustPuan">0</span></div>
+
+<!-- PIN girişi -->
+<section class="ekran" id="pinEkran">
+  <form class="form" id="pinForm">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M9 17.5a3.5 3.5 0 1 1-2-3.16V4l12-2v13.5a3.5 3.5 0 1 1-2-3.16V6.3L9 7.6v9.9Z"/></svg>Şarkıyı Bil</div>
+    <div class="kutu">
+      <input id="pinGir" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="Oyun PIN'i" aria-label="Oyun PIN'i">
+      <button type="submit">Gir</button>
+    </div>
+    <div class="hata" id="pinHata"></div>
+  </form>
+</section>
+
+<!-- takım adı -->
+<section class="ekran" id="adEkran">
+  <form class="form" id="adForm">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M9 17.5a3.5 3.5 0 1 1-2-3.16V4l12-2v13.5a3.5 3.5 0 1 1-2-3.16V6.3L9 7.6v9.9Z"/></svg>Şarkıyı Bil</div>
+    <div class="kutu">
+      <input id="adGir" maxlength="20" autocomplete="off" placeholder="Takım adın" aria-label="Takım adın" enterkeyhint="go">
+      <button type="submit">Hazırım!</button>
+    </div>
+    <div class="hata" id="adHata"></div>
+  </form>
+</section>
+
+<!-- genel bilgi ekranı -->
+<section class="ekran" id="bilgiEkran"><div class="bilgi" id="bilgi"></div></section>
+
+<!-- cevap tuşları -->
+<section class="ekran" id="tusEkran">
+  <div class="tusUst"><span id="tusNo">1 / 15</span><span class="geri" id="tusSure">20</span></div>
+  <div class="tuslar" id="tuslar"></div>
+</section>
+
+<div class="bag" id="bag">Bağlantı koptu, yeniden bağlanıyor…</div>
+
+<script type="module">
+import { baglan, konu, RENKLER, SEKIL_ADI, sekil, kacis } from './ortak.js';
+
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+let pin = (q.get('pin') || '').replace(/\D/g, '');
+let sunucu = Math.min(1, Math.max(0, +(q.get('b') || 0)));
+let pid = localStorage.getItem('sb_pid');
+if (!pid) { pid = Math.random().toString(36).slice(2, 10); localStorage.setItem('sb_pid', pid); }
+let ad = '';
+let son = null;                 // TV'den gelen son durum
+let secimim = null;             // {qid, secim}
+let yerelBitis = 0;             // bu telefondaki geri sayımın bitiş anı
+let katilGonderildi = 0;
+let istemci = null, bagli = false, denenen = 0, bulunamadi = null;
+
+const MUZIK = '<svg viewBox="0 0 24 24" fill="#fff"><path d="M9 17.5a3.5 3.5 0 1 1-2-3.16V4l12-2v13.5a3.5 3.5 0 1 1-2-3.16V6.3L9 7.6v9.9Z"/></svg>';
+const TIK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+const CARPI = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+function goster(id) { document.querySelectorAll('.ekran').forEach((e) => e.classList.toggle('on', e.id === id)); }
+function zemin(c) { document.body.className = c || ''; }
+function bilgi(html) { $('bilgi').innerHTML = html; goster('bilgiEkran'); }
+
+/* ------------------------------------------------------------ giriş */
+function pinIste(hata) {
+  zemin(); $('ust').style.display = 'none';
+  $('pinHata').textContent = hata || ''; goster('pinEkran');
+  setTimeout(() => $('pinGir').focus(), 50);
+}
+$('pinForm').onsubmit = (e) => {
+  e.preventDefault();
+  const p = $('pinGir').value.replace(/\D/g, '');
+  if (p.length !== 6) { $('pinHata').textContent = "PIN 6 haneli olmalı. TV'de yazıyor."; return; }
+  pin = p; sunucu = 0; denenen = 0;
+  history.replaceState(null, '', '?pin=' + pin);
+  basla();
+};
+$('adForm').onsubmit = (e) => {
+  e.preventDefault();
+  const a = $('adGir').value.trim().replace(/\s+/g, ' ');
+  if (a.length < 2) { $('adHata').textContent = 'En az 2 harf yaz.'; return; }
+  ad = a; localStorage.setItem('sb_ad_' + pin, ad);
+  uyanikTut();
+  katil();
+};
+
+function katil() {
+  if (!bagli) return;
+  katilGonderildi = Date.now();
+  istemci.publish(konu(pin, 'katil'), JSON.stringify({ pid, ad }), { qos: 1 });
+  bilgi(`<div class="donen"></div><h1>Katılıyorsun…</h1><p>${kacis(ad)}</p>`);
+  setTimeout(() => { if (son && !son.oy[pid] && Date.now() - katilGonderildi > 3900) katil(); }, 4000);
+}
+
+/* ------------------------------------------------------------ bağlantı */
+function basla() {
+  ad = localStorage.getItem('sb_ad_' + pin) || '';
+  bilgi(`<div class="donen"></div><h1>Oyun aranıyor…</h1><p>PIN ${kacis(pin)}</p>`);
+  if (istemci) { try { istemci.end(true); } catch {} }
+  son = null; bagli = false;
+  istemci = baglan(sunucu, {
+    durum: (d) => {
+      bagli = d === 'bagli';
+      $('bag').classList.toggle('on', !bagli && !!son);
+      if (bagli) istemci.subscribe(konu(pin, 'durum'), { qos: 1 });
+    },
+    mesaj: (t, d) => { clearTimeout(bulunamadi); gelen(d); },
+  });
+  clearTimeout(bulunamadi);
+  bulunamadi = setTimeout(() => {
+    if (son) return;
+    denenen++;
+    if (denenen < 2) { sunucu = (sunucu + 1) % 2; basla(); }
+    else pinIste("Oyun bulunamadı. PIN'i kontrol et, TV ekranı açık mı?");
+  }, 7000);
+}
+
+function gelen(d) {
+  if (!d || d.v !== 1) return;
+  son = d;
+  if (d.faz === 'soru' && d.hazir && typeof d.kalan === 'number') yerelBitis = Date.now() + d.kalan;
+  ciz();
+}
+
+/* ------------------------------------------------------------ çizim */
+function ciz() {
+  if (!son) return;
+  if ((son.at || []).includes(pid)) {          // TV'den çıkarıldı: yeni kimlikle yeniden katılabilir
+    pid = Math.random().toString(36).slice(2, 10); localStorage.setItem('sb_pid', pid);
+    ad = ''; localStorage.removeItem('sb_ad_' + pin); katilGonderildi = 0;
+    $('adHata').textContent = 'Sunucu seni oyundan çıkardı. Başka bir adla yeniden katılabilirsin.';
+  }
+  const benim = son.oy[pid];
+  if (!benim) {
+    $('ust').style.display = 'none'; zemin();
+    if (!ad) { goster('adEkran'); setTimeout(() => $('adGir').focus(), 50); return; }
+    if (Date.now() - katilGonderildi > 4000) katil();
+    return;
+  }
+  $('ust').style.display = 'flex';
+  $('ustAd').textContent = benim;
+  const skor = son.skor && son.skor[pid];
+  if (skor) $('ustPuan').textContent = skor[0];
+
+  if (son.faz === 'lobi') {
+    zemin(); $('ustPuan').textContent = 0;
+    return bilgi(`<div class="ikon">${TIK}</div><h1>İçeridesin!</h1>
+      <div class="buyuk">${kacis(benim)}</div>
+      <p>Adını TV'de görüyor musun?<br>Oyun birazdan başlıyor.</p>
+      <div class="kucuk">Bu ekranı açık tut. Şıklar burada çıkacak.</div>`);
+  }
+
+  if (son.faz === 'soru') {
+    zemin();
+    if (!son.hazir) return bilgi(`<div class="ikon">${MUZIK}</div><h1>Dinle!</h1><p>Şarkı ${son.no} / ${son.toplam} geliyor…</p>`);
+    if (secimim && secimim.qid === son.qid) {
+      const alindi = (son.cvp || []).includes(pid);
+      return bilgi(`<div class="secilen" style="background:${RENKLER[secimim.secim]}">${sekil(secimim.secim)}</div>
+        <h1>${alindi ? 'Cevabın alındı!' : 'Gönderiliyor…'}</h1>
+        <p>${kacis(son.sec[secimim.secim][0])}</p>
+        <div class="kucuk">Hızlı cevap = daha çok puan. Sonuç birazdan.</div>`);
+    }
+    if (Date.now() >= yerelBitis) return bilgi(`<div class="ikon">⏱</div><h1>Süre doldu</h1><p>Sonuç TV'de açıklanıyor.</p>`);
+    return tuslariCiz();
+  }
+
+  if (son.faz === 'cevap' || son.faz === 'siralama') {
+    const [puan, sira, kazanc, sonuc] = skor || [0, '-', 0, -1];
+    const d = son.dogru;
+    const dogruHtml = `<div class="dogruCevap">${sekilKutu(d)}<span>${kacis(son.sec[d][0])}<small>${kacis(son.sec[d][1])}</small></span></div>`;
+    if (sonuc === 1) {
+      zemin('dogru');
+      return bilgi(`<div class="ikon">${TIK}</div><h1>Doğru!</h1><div class="serit">+${kazanc}</div>
+        <p>${sira}. sıradasın · ${puan} puan</p>`);
+    }
+    if (sonuc === 0) {
+      zemin('yanlis');
+      return bilgi(`<div class="ikon">${CARPI}</div><h1>Yanlış</h1><p>Doğru cevap:</p>${dogruHtml}
+        <p>${sira}. sıradasın · ${puan} puan</p>`);
+    }
+    zemin('bos');
+    return bilgi(`<div class="ikon">⏱</div><h1>Cevap vermedin</h1><p>Doğru cevap:</p>${dogruHtml}<p>${sira}. sıradasın · ${puan} puan</p>`);
+  }
+
+  if (son.faz === 'final') {
+    const [puan, sira] = skor || [0, '-'];
+    const madalya = { 1: '🥇', 2: '🥈', 3: '🥉' }[sira] || '🎵';
+    zemin(sira === 1 ? 'dogru' : '');
+    return bilgi(`<div class="ikon">${madalya}</div><h1>${sira === 1 ? 'Kazandın!' : 'Oyun bitti'}</h1>
+      <div class="serit">${sira}. oldun</div><p>${puan} puan · ${son.kisi} oyuncu arasında</p>`);
+  }
+}
+const sekilKutu = (i) => `<span style="background:${RENKLER[i]};border-radius:6px;padding:5px;display:flex">${sekil(i)}</span>`;
+
+function tuslariCiz() {
+  $('tusNo').textContent = `${son.no} / ${son.toplam}`;
+  const anahtar = son.qid;
+  if ($('tuslar').dataset.qid !== anahtar) {
+    $('tuslar').dataset.qid = anahtar;
+    $('tuslar').innerHTML = son.sec.map(([a, s], k) => `
+      <button class="tus" data-k="${k}" style="background:${RENKLER[k]}" aria-label="${SEKIL_ADI[k]}: ${kacis(a)}">
+        ${sekil(k)}<span class="metin">${kacis(a)}<small>${kacis(s)}</small></span>
+      </button>`).join('');
+  }
+  goster('tusEkran');
+}
+$('tuslar').onclick = (e) => {
+  const b = e.target.closest('.tus'); if (!b || !son || son.faz !== 'soru') return;
+  secimim = { qid: son.qid, secim: +b.dataset.k };
+  sessionStorage.setItem('sb_secim', JSON.stringify(secimim));
+  gonder();
+  if (navigator.vibrate) navigator.vibrate(30);
+  ciz();
+};
+function gonder() {
+  if (!secimim || !istemci) return;
+  istemci.publish(konu(pin, 'cevap'), JSON.stringify({ pid, qid: secimim.qid, secim: secimim.secim }), { qos: 1 });
+  const qid = secimim.qid;
+  setTimeout(() => {   // TV almadıysa bir kez daha gönder
+    if (son && son.faz === 'soru' && son.qid === qid && !(son.cvp || []).includes(pid) && Date.now() < yerelBitis) gonder();
+  }, 2500);
+}
+
+/* geri sayım (telefonda) */
+setInterval(() => {
+  if (!son || son.faz !== 'soru' || !son.hazir) return;
+  const kalan = Math.max(0, Math.ceil((yerelBitis - Date.now()) / 1000));
+  $('tusSure').textContent = kalan;
+  if (kalan === 0 && $('tusEkran').classList.contains('on')) ciz();
+}, 250);
+
+/* ekran kararmasın */
+let kilit = null;
+async function uyanikTut() { try { if ('wakeLock' in navigator && !kilit) { kilit = await navigator.wakeLock.request('screen'); kilit.onrelease = () => (kilit = null); } } catch {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { uyanikTut(); if (istemci && !istemci.connected) istemci.reconnect(); } });
+document.addEventListener('click', uyanikTut, { once: true });
+
+/* açılış */
+try { secimim = JSON.parse(sessionStorage.getItem('sb_secim')); } catch {}
+if (pin.length === 6) basla(); else pinIste();
+</script>
+</body>
+</html>

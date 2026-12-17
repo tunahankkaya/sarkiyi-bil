@@ -1,5 +1,5 @@
 /* =====================================================================
-   ŞARKI LİSTESİ · YouTube "etkinlik playlist" (83 şarkı)
+   ŞARKI LİSTESİ · YouTube "etkinlik playlist" (93 şarkı)
    https://music.youtube.com/playlist?list=PLdLhlXDQtWAk
 
    id      : YouTube video kimliği (değiştirmeyin)
@@ -96,4 +96,14 @@ window.SARKILAR = [
   { id: 'KKaBPorJhlM', ad: 'Harmandalı', sanatci: 'Hüseyin Uzelli', bas: 0, dil: 'tr', tur: 'halk' },
   { id: 'CdSSv6rQikQ', ad: 'Çakal Çökerten Zeybeği', sanatci: 'Engin Arslan', bas: 0, dil: 'tr', tur: 'halk' },
   { id: '8ZiR9eyGgAg', ad: 'Oyna Horon', sanatci: 'Cimilli İbo', bas: 0, dil: 'tr', tur: 'halk' },
+  { id: 'BLZWkjBXfN8', ad: 'In the End', sanatci: 'Linkin Park', bas: 0, dil: 'en', tur: 'rock' },
+  { id: 'PIF4So6xcU8', ad: 'My Own Summer (Shove It)', sanatci: 'Deftones', bas: 0, dil: 'en', tur: 'rock' },
+  { id: 'BWMNziMVYOI', ad: 'Nazende Sevgilim', sanatci: 'Figen Genç', bas: 0, dil: 'tr', tur: 'halk' },
+  { id: 'h5oHhGlWKf0', ad: 'Seni Dert Etmeler', sanatci: 'Madrigal', bas: 0, dil: 'tr', tur: 'pop' },
+  { id: 'iEibj0RhX0Q', ad: 'Başımda Belalar', sanatci: 'Poizi', bas: 0, dil: 'tr', tur: 'rap' },
+  { id: 'IVJlNRMailw', ad: 'Kurşun Adres Sormaz Ki', sanatci: 'Ebru Gündeş', bas: 0, dil: 'tr', tur: 'pop' },
+  { id: 'YiJAxtSdeTw', ad: 'Şarkılar Sokaklara Ait', sanatci: 'UZI', bas: 0, dil: 'tr', tur: 'rap' },
+  { id: '3eau0XTjoUs', ad: 'NEON', sanatci: 'UZI', bas: 0, dil: 'tr', tur: 'rap' },
+  { id: 'ikFFVfObwss', ad: 'Highway to Hell', sanatci: 'AC/DC', bas: 0, dil: 'en', tur: 'rock' },
+  { id: 'ljUtuoFt-8c', ad: 'Smells Like Teen Spirit', sanatci: 'Nirvana', bas: 0, dil: 'en', tur: 'rock' },
 ];
